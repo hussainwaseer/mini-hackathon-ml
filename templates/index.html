@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard – QuizForge AI{% endblock %}
+
+{% block content %}
+<div class="container">
+  
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-badge">
+      <i data-lucide="sparkles" style="width: 14px; height: 14px;"></i>
+      <span>AI Study Companion</span>
+    </div>
+    <h1 class="hero-title">Your Notes. Your Quiz. Your Progress.</h1>
+    <p class="hero-subtitle">
+      Transform messy lecture notes, textbook chapters, and summaries into high-yield interactive practice quizzes powered by Google Gemini.
+    </p>
+    <div class="hero-actions">
+      <a href="/create" class="btn btn-primary btn-lg">
+        <i data-lucide="plus-circle" style="width: 18px; height: 18px;"></i>
+        <span>Create New Quiz</span>
+      </a>
+      <button onclick="trySampleNotes()" class="btn btn-secondary btn-lg">
+        <i data-lucide="file-text" style="width: 18px; height: 18px;"></i>
+        <span>Try Sample Notes</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Statistics Grid -->
+  <section class="stats-grid">
+    <div class="stat-card">
+      <div class="stat-icon indigo">
+        <i data-lucide="award" style="width: 24px; height: 24px;"></i>
+      </div>
+      <div>
+        <div id="statTotalQuizzes" class="stat-value">0</div>
+        <div class="stat-label">Quizzes Generated</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon blue">
+        <i data-lucide="check-circle" style="width: 24px; height: 24px;"></i>
+      </div>
+      <div>
+        <div id="statTotalQuestions" class="stat-value">0</div>
+        <div class="stat-label">Questions Answered</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon green">
+        <i data-lucide="trending-up" style="width: 24px; height: 24px;"></i>
+      </div>
+      <div>
+        <div id="statAvgScore" class="stat-value">0%</div>
+        <div class="stat-label">Average Score</div>
+      </div>
+    </div>
+
+    <div class="stat-card">
+      <div class="stat-icon amber">
+        <i data-lucide="flame" style="width: 24px; height: 24px;"></i>
+      </div>
+      <div>
+        <div id="statTotalCorrect" class="stat-value">0</div>
+        <div class="stat-label">Correct Answers</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Recent Quiz History Section -->
+  <section class="history-section">
+    <div class="section-header">
+      <div class="flex items-center gap-2">
+        <i data-lucide="clock" style="color: var(--primary); width: 20px; height: 20px;"></i>
+        <h2 class="section-title">Recent Quiz History</h2>
+      </div>
+      <div id="historyActions" class="hidden">
+        <button onclick="clearAllHistory()" class="btn btn-ghost btn-sm btn-danger-ghost">
+          <i data-lucide="trash-2" style="width: 14px; height: 14px;"></i>
+          <span>Clear History</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- History items container -->
+    <div id="historyList" class="history-list">
+      <!-- Injected by JavaScript from localStorage -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="emptyHistoryState" class="empty-state">
+      <div class="empty-icon">
+        <i data-lucide="book-open" style="width: 28px; height: 28px;"></i>
+      </div>
+      <h3 class="empty-title">No Quizzes Taken Yet</h3>
+      <p class="empty-desc">
+        Paste your course notes or upload a PDF to generate your first custom practice quiz in seconds.
+      </p>
+      <a href="/create" class="btn btn-primary">
+        <i data-lucide="zap" style="width: 16px; height: 16px;"></i>
+        <span>Generate First Quiz</span>
+      </a>
+    </div>
+  </section>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    loadDashboardStats();
+    loadDashboardHistory();
+  });
+
+  function trySampleNotes() {
+    window.location.href = '/create?sample=true';
+  }
+</script>
+{% endblock %}

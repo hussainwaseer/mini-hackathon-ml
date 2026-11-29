@@ -1,0 +1,421 @@
+{% extends "base.html" %}
+
+{% block title %}Create New Quiz – QuizForge AI{% endblock %}
+
+{% block content %}
+<div class="container-narrow">
+
+  <div class="page-header">
+    <div class="flex items-center gap-2 mb-4">
+      <a href="/" class="btn btn-ghost btn-sm">
+        <i data-lucide="arrow-left" style="width: 14px; height: 14px;"></i>
+        <span>Back to Dashboard</span>
+      </a>
+    </div>
+    <h1 class="page-title">Generate AI Practice Quiz</h1>
+    <p class="page-description">Paste lecture notes or upload a document. Google Gemini will extract key concepts and build a structured quiz.</p>
+  </div>
+
+  <div class="card">
+    
+    <!-- Input Mode Tabs -->
+    <div class="tabs-nav">
+      <button id="tabPaste" class="tab-btn active" onclick="switchInputTab('paste')">
+        <i data-lucide="file-edit" style="width: 16px; height: 16px;"></i>
+        <span>Paste Notes</span>
+      </button>
+      <button id="tabUpload" class="tab-btn" onclick="switchInputTab('upload')">
+        <i data-lucide="upload-cloud" style="width: 16px; height: 16px;"></i>
+        <span>Upload Document (PDF / TXT)</span>
+      </button>
+    </div>
+
+    <!-- Alert / Validation Notice -->
+    <div id="validationNotice" class="alert alert-danger hidden"></div>
+
+    <!-- Upload Panel (Shown when Upload tab active) -->
+    <div id="uploadPanel" class="hidden">
+      <div id="dropzone" class="upload-dropzone" onclick="triggerFileInput()">
+        <input type="file" id="fileInput" accept=".pdf,.txt" style="display: none;" onchange="handleFileSelect(event)">
+        <div class="dropzone-icon">
+          <i data-lucide="file-up" style="width: 42px; height: 42px;"></i>
+        </div>
+        <div class="dropzone-title">Click to upload or drag & drop</div>
+        <div class="dropzone-hint">Supports PDF and TXT files (Max 20MB)</div>
+      </div>
+
+      <!-- File chip (shown once uploaded) -->
+      <div id="fileChip" class="file-chip hidden" style="margin-top: 1rem;">
+        <div class="file-chip-info">
+          <i data-lucide="file-check" style="color: var(--primary); width: 22px; height: 22px;"></i>
+          <div>
+            <div id="fileChipName" class="file-chip-name">filename.pdf</div>
+            <div id="fileChipMeta" class="file-chip-meta">0 words extracted</div>
+          </div>
+        </div>
+        <button onclick="removeUploadedFile()" class="btn btn-ghost btn-sm btn-danger-ghost" title="Remove file">
+          <i data-lucide="x" style="width: 16px; height: 16px;"></i>
+          <span>Remove</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Notes Textarea Area -->
+    <div class="textarea-wrapper" style="margin-top: 1rem;">
+      <div class="flex items-center justify-between" style="margin-bottom: 0.5rem;">
+        <label for="notesInput" class="form-label" style="margin-bottom: 0;">Study Notes Content</label>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="loadSampleText()" class="btn btn-ghost btn-sm" style="font-size: 0.75rem;">
+            <i data-lucide="clipboard" style="width: 13px; height: 13px;"></i>
+            <span>Insert Sample</span>
+          </button>
+          <button type="button" onclick="clearNotesInput()" class="btn btn-ghost btn-sm btn-danger-ghost" style="font-size: 0.75rem;">
+            <i data-lucide="trash-2" style="width: 13px; height: 13px;"></i>
+            <span>Clear</span>
+          </button>
+        </div>
+      </div>
+      <textarea id="notesInput" class="notes-textarea" placeholder="Paste your study notes, textbook excerpts, lecture transcripts, or key definitions here... (Minimum ~20 words)" oninput="updateWordCount()"></textarea>
+      
+      <div class="textarea-footer">
+        <span id="wordCounter" class="word-counter">0 words &bull; 0 characters</span>
+        <span style="font-size: 0.75rem; color: var(--text-muted);">Recommended: 100 - 3,000 words</span>
+      </div>
+    </div>
+
+    <!-- Configuration Options -->
+    <div style="border-top: 1px solid var(--border-color); padding-top: 1.25rem; margin-top: 1rem;">
+      <div class="form-grid-2">
+        
+        <!-- Number of Questions -->
+        <div class="form-group">
+          <label class="form-label">Number of Questions</label>
+          <div class="pill-group" id="questionCountGroup">
+            <div class="pill-option active" data-value="5" onclick="selectQuestionCount(5)">5 Questions</div>
+            <div class="pill-option" data-value="10" onclick="selectQuestionCount(10)">10 Questions</div>
+            <div class="pill-option" data-value="15" onclick="selectQuestionCount(15)">15 Questions</div>
+          </div>
+        </div>
+
+        <!-- Difficulty Level -->
+        <div class="form-group">
+          <label class="form-label">Difficulty Level</label>
+          <div class="pill-group" id="difficultyGroup">
+            <div class="pill-option" data-value="Easy" onclick="selectDifficulty('Easy')">Easy</div>
+            <div class="pill-option active" data-value="Medium" onclick="selectDifficulty('Medium')">Medium</div>
+            <div class="pill-option" data-value="Hard" onclick="selectDifficulty('Hard')">Hard</div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Optional Topic -->
+      <div class="form-group" style="margin-bottom: 1.5rem;">
+        <label for="topicInput" class="form-label">Quiz Topic / Title <span style="font-weight: 400; color: var(--text-muted);">(Optional)</span></label>
+        <input type="text" id="topicInput" class="form-input" placeholder="e.g. Introduction to Machine Learning & Neural Networks">
+      </div>
+
+      <!-- Submit Action -->
+      <div class="flex items-center justify-between">
+        <span style="font-size: 0.8125rem; color: var(--text-secondary);">
+          <i data-lucide="shield-check" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle; color: var(--success);"></i>
+          Strictly grounded in your notes
+        </span>
+        <button id="generateBtn" class="btn btn-primary btn-lg" onclick="generateQuiz()">
+          <i data-lucide="sparkles" style="width: 18px; height: 18px;"></i>
+          <span>Generate Quiz</span>
+        </button>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- Loading Overlay with Rotating Messages -->
+<div id="loadingOverlay" class="loading-overlay">
+  <div class="loading-card">
+    <div class="spinner"></div>
+    <h3 class="loading-title">Generating Your Quiz</h3>
+    <div id="loadingStepText" class="loading-step-text">Analyzing your notes...</div>
+    <p class="loading-subtext">Google Gemini AI is synthesizing questions and explanations.</p>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  let selectedQuestions = 5;
+  let selectedDifficulty = 'Medium';
+  let uploadedFileText = '';
+
+  document.addEventListener('DOMContentLoaded', () => {
+    // Check if query param sample=true
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('sample') === 'true') {
+      loadSampleText();
+    }
+    setupDropzone();
+  });
+
+  function switchInputTab(tab) {
+    const tabPaste = document.getElementById('tabPaste');
+    const tabUpload = document.getElementById('tabUpload');
+    const uploadPanel = document.getElementById('uploadPanel');
+
+    if (tab === 'paste') {
+      tabPaste.classList.add('active');
+      tabUpload.classList.remove('active');
+      uploadPanel.classList.add('hidden');
+    } else {
+      tabUpload.classList.add('active');
+      tabPaste.classList.remove('active');
+      uploadPanel.classList.remove('hidden');
+    }
+  }
+
+  function selectQuestionCount(val) {
+    selectedQuestions = val;
+    document.querySelectorAll('#questionCountGroup .pill-option').forEach(el => {
+      el.classList.toggle('active', parseInt(el.getAttribute('data-value')) === val);
+    });
+  }
+
+  function selectDifficulty(val) {
+    selectedDifficulty = val;
+    document.querySelectorAll('#difficultyGroup .pill-option').forEach(el => {
+      el.classList.toggle('active', el.getAttribute('data-value') === val);
+    });
+  }
+
+  function updateWordCount() {
+    const text = document.getElementById('notesInput').value.trim();
+    const words = text ? text.split(/\s+/).filter(Boolean).length : 0;
+    const chars = text.length;
+    document.getElementById('wordCounter').textContent = `${words} words • ${chars} characters`;
+  }
+
+  function clearNotesInput() {
+    document.getElementById('notesInput').value = '';
+    removeUploadedFile();
+    updateWordCount();
+    hideValidation();
+  }
+
+  function triggerFileInput() {
+    document.getElementById('fileInput').click();
+  }
+
+  function setupDropzone() {
+    const dropzone = document.getElementById('dropzone');
+    if (!dropzone) return;
+
+    ['dragenter', 'dragover'].forEach(eventName => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropzone.classList.add('dragover');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach(eventName => {
+      dropzone.addEventListener(eventName, (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('dragover');
+      });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer.files;
+      if (files && files.length > 0) {
+        processUploadedFile(files[0]);
+      }
+    });
+  }
+
+  function handleFileSelect(event) {
+    const files = event.target.files;
+    if (files && files.length > 0) {
+      processUploadedFile(files[0]);
+    }
+  }
+
+  async function processUploadedFile(file) {
+    hideValidation();
+    const allowed = ['.pdf', '.txt'];
+    const ext = '.' + file.name.split('.').pop().toLowerCase();
+    if (!allowed.includes(ext)) {
+      showValidation('Please upload a valid .pdf or .txt document.');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const fileChip = document.getElementById('fileChip');
+    const fileChipName = document.getElementById('fileChipName');
+    const fileChipMeta = document.getElementById('fileChipMeta');
+
+    fileChip.classList.remove('hidden');
+    fileChipName.textContent = file.name;
+    fileChipMeta.textContent = 'Extracting text...';
+
+    try {
+      const response = await fetch('/api/extract-text', {
+        method: 'POST',
+        body: formData
+      });
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to extract text from file.');
+      }
+
+      uploadedFileText = data.text;
+      document.getElementById('notesInput').value = data.text;
+      fileChipMeta.textContent = `${data.word_count.toLocaleString()} words extracted (${(file.size / 1024).toFixed(1)} KB)`;
+      updateWordCount();
+    } catch (err) {
+      showValidation(err.message);
+      fileChip.classList.add('hidden');
+    }
+  }
+
+  function removeUploadedFile() {
+    document.getElementById('fileInput').value = '';
+    document.getElementById('fileChip').classList.add('hidden');
+    uploadedFileText = '';
+  }
+
+  function showValidation(msg) {
+    const notice = document.getElementById('validationNotice');
+    notice.textContent = msg;
+    notice.classList.remove('hidden');
+  }
+
+  function hideValidation() {
+    document.getElementById('validationNotice').classList.add('hidden');
+  }
+
+  // Realistic rotating loading animation steps
+  let loadingInterval = null;
+  function startLoadingAnimation() {
+    const messages = [
+      "Analyzing your notes...",
+      "Identifying important concepts...",
+      "Preparing your questions...",
+      "Building your quiz..."
+    ];
+    let stepIndex = 0;
+    const stepTextEl = document.getElementById('loadingStepText');
+    stepTextEl.textContent = messages[0];
+
+    document.getElementById('loadingOverlay').classList.add('active');
+    loadingInterval = setInterval(() => {
+      stepIndex = (stepIndex + 1) % messages.length;
+      stepTextEl.style.opacity = '0';
+      setTimeout(() => {
+        stepTextEl.textContent = messages[stepIndex];
+        stepTextEl.style.opacity = '1';
+      }, 200);
+    }, 2200);
+  }
+
+  function stopLoadingAnimation() {
+    if (loadingInterval) {
+      clearInterval(loadingInterval);
+      loadingInterval = null;
+    }
+    document.getElementById('loadingOverlay').classList.remove('active');
+  }
+
+  async function generateQuiz() {
+    hideValidation();
+    const notes = document.getElementById('notesInput').value.trim();
+    const topic = document.getElementById('topicInput').value.trim();
+
+    if (!notes) {
+      showValidation("Please paste your study notes or upload a document first.");
+      document.getElementById('notesInput').focus();
+      return;
+    }
+
+    const words = notes.split(/\s+/).filter(Boolean).length;
+    if (words < 15) {
+      showValidation("Your study notes are too brief. Please enter at least 15-20 words for the AI to generate quality questions.");
+      return;
+    }
+
+    startLoadingAnimation();
+    document.getElementById('generateBtn').disabled = true;
+
+    try {
+      const response = await fetch('/api/generate-quiz', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          notes: notes,
+          num_questions: selectedQuestions,
+          difficulty: selectedDifficulty,
+          topic: topic
+        })
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        if (data.code === 'MISSING_API_KEY') {
+          openApiKeyModal();
+          throw new Error("Gemini API Key is required. Please set it in Settings or your .env file.");
+        }
+        throw new Error(data.error || 'Failed to generate quiz.');
+      }
+
+      // Quiz received successfully! Save to active quiz state in sessionStorage
+      const activeQuiz = {
+        id: 'quiz_' + Date.now(),
+        title: data.title || topic || 'Notes Practice Quiz',
+        difficulty: data.difficulty || selectedDifficulty,
+        total_questions: data.questions.length,
+        questions: data.questions,
+        createdAt: new Date().toISOString()
+      };
+
+      sessionStorage.setItem('quizforge_active_quiz', JSON.stringify(activeQuiz));
+
+      // Redirect to quiz interface
+      window.location.href = '/quiz';
+
+    } catch (err) {
+      stopLoadingAnimation();
+      document.getElementById('generateBtn').disabled = false;
+      showValidation(err.message);
+    }
+  }
+
+  function loadSampleText() {
+    const sample = `Introduction to Supervised Machine Learning
+
+Supervised machine learning is a paradigm where an algorithm learns a mapping function from input variables (X) to an output variable (Y) using labeled training data. The ground-truth labels guide the learning process, analogous to a teacher supervising a student.
+
+Supervised learning problems are primarily categorized into two types:
+1. Classification: The target output variable is discrete or categorical. Common examples include spam email filtering (Spam vs. Not Spam), sentiment classification (Positive, Neutral, Negative), and medical diagnosis. Algorithms commonly applied include Logistic Regression, Support Vector Machines (SVM), Decision Trees, Random Forests, and Neural Networks.
+2. Regression: The target output variable is continuous or numerical. Examples include house price prediction, temperature forecasting, and stock valuation. Standard algorithms include Linear Regression, Ridge Regression, and Gradient Boosting Regressors.
+
+The training process involves minimizing a loss function (also called cost function), which quantifies the discrepancy between model predictions and actual ground-truth labels. For regression tasks, Mean Squared Error (MSE) is universally utilized:
+MSE = (1/n) * sum((y_actual - y_pred)^2)
+For classification tasks, Cross-Entropy Loss (Log Loss) measures the performance of probabilistic predictions.
+
+Optimization algorithms iteratively update model parameters (weights and biases) to minimize the loss. Gradient Descent calculates the gradient of the loss function with respect to parameters and takes steps in the direction of steepest descent, governed by the learning rate hyperparameter.
+
+Two critical pitfalls in model development are Underfitting and Overfitting:
+- Underfitting occurs when a model is excessively simplistic (high bias) and fails to capture the underlying pattern in both training and testing datasets.
+- Overfitting occurs when a model learns the training noise rather than the generalizable signal (high variance), resulting in near-perfect training accuracy but abysmal test set performance. Regularization techniques such as L1 (Lasso) and L2 (Ridge) penalties, dropout, and early stopping are widely adopted to mitigate overfitting.`;
+
+    document.getElementById('notesInput').value = sample;
+    document.getElementById('topicInput').value = "Supervised Machine Learning & Optimization";
+    updateWordCount();
+    hideValidation();
+  }
+</script>
+{% endblock %}

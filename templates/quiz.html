@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Taking Quiz – QuizForge AI{% endblock %}
+
+{% block content %}
+<div class="quiz-container">
+
+  <!-- Quiz Header Card -->
+  <div class="quiz-header">
+    <div class="quiz-header-top">
+      <div>
+        <span id="quizDifficultyBadge" class="badge badge-medium">Medium</span>
+        <h2 id="quizTitle" class="quiz-title-text" style="margin-top: 0.35rem;">Practice Quiz</h2>
+      </div>
+      <div class="quiz-timer">
+        <i data-lucide="clock" style="width: 14px; height: 14px;"></i>
+        <span id="timerText">00:00</span>
+      </div>
+    </div>
+
+    <!-- Progress bar & question index -->
+    <div class="flex items-center justify-between" style="font-size: 0.8125rem; color: var(--text-secondary);">
+      <span id="progressQuestionCount">Question 1 of 5</span>
+      <span id="progressPercent">20% Completed</span>
+    </div>
+    <div class="progress-track">
+      <div id="progressBar" class="progress-fill" style="width: 20%;"></div>
+    </div>
+  </div>
+
+  <!-- Active Question Card -->
+  <div class="quiz-question-card">
+    
+    <div class="question-meta-row">
+      <span id="currentQuestionBadge" class="question-counter-badge">Question 1</span>
+      <span style="font-size: 0.75rem; color: var(--text-muted);">Select one answer</span>
+    </div>
+
+    <h3 id="questionText" class="question-text">
+      Loading question...
+    </h3>
+
+    <!-- Options List -->
+    <div id="optionsList" class="options-list">
+      <!-- Options injected by quiz.js -->
+    </div>
+
+  </div>
+
+  <!-- Quiz Navigation Controls -->
+  <div class="quiz-nav-bar">
+    <button id="prevBtn" class="btn btn-secondary" onclick="prevQuestion()" disabled>
+      <i data-lucide="chevron-left" style="width: 16px; height: 16px;"></i>
+      <span>Previous</span>
+    </button>
+
+    <!-- Jump Dots -->
+    <div id="questionDots" class="question-dots">
+      <!-- Injected by quiz.js -->
+    </div>
+
+    <button id="nextBtn" class="btn btn-primary" onclick="nextOrSubmit()">
+      <span>Next</span>
+      <i data-lucide="chevron-right" style="width: 16px; height: 16px;"></i>
+    </button>
+  </div>
+
+</div>
+
+<!-- Incomplete Submission Confirmation Modal -->
+<div id="incompleteModal" class="modal-overlay">
+  <div class="modal-card">
+    <div class="modal-header">
+      <div class="flex items-center gap-2">
+        <i data-lucide="alert-circle" style="color: var(--warning); width: 22px; height: 22px;"></i>
+        <h3 class="modal-title">Unanswered Questions</h3>
+      </div>
+      <button class="btn btn-ghost btn-sm" onclick="closeIncompleteModal()">&times;</button>
+    </div>
+    <div class="modal-body">
+      <p id="incompleteMessage" style="color: var(--text-secondary); margin-bottom: 0.75rem;">
+        You have unanswered questions remaining. Please review your answers before submitting.
+      </p>
+      <p style="font-size: 0.8125rem; color: var(--text-muted);">
+        You can navigate back using the Previous button or click any numbered dot to jump directly to a question.
+      </p>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeIncompleteModal()">Back to Review</button>
+      <button class="btn btn-primary" onclick="forceSubmitQuiz()">Submit Anyway</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="{{ url_for('static', filename='js/quiz.js') }}"></script>
+{% endblock %}
