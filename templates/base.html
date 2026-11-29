@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}QuizForge AI – AI-Powered Notes to Quiz Generator{% endblock %}</title>
+  <meta name="description" content="Turn your lecture notes and study materials into interactive quizzes with Google Gemini AI.">
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Custom CSS -->
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+
+  <!-- Top Navigation -->
+  <nav class="navbar">
+    <div class="container nav-content">
+      <a href="/" class="brand">
+        <div class="brand-icon">
+          <i data-lucide="sparkles" style="width: 20px; height: 20px;"></i>
+        </div>
+        <span>QuizForge<span style="color: var(--primary);">AI</span></span>
+        <span class="brand-badge">Beta</span>
+      </a>
+
+      <div class="nav-links">
+        <a href="/" class="nav-link {% if request.path == '/' %}active{% endif %}">
+          <i data-lucide="layout-dashboard" style="width: 16px; height: 16px;"></i>
+          <span>Dashboard</span>
+        </a>
+        <a href="/create" class="nav-link {% if request.path == '/create' %}active{% endif %}">
+          <i data-lucide="plus-circle" style="width: 16px; height: 16px;"></i>
+          <span>Create Quiz</span>
+        </a>
+      </div>
+
+      <div class="nav-actions">
+        <button id="apiStatusBtn" class="api-status-pill" onclick="openApiKeyModal()" title="Gemini API Configuration">
+          <span id="apiStatusDot" class="status-dot"></span>
+          <span id="apiStatusText">Checking API...</span>
+        </button>
+        <a href="/create" class="btn btn-primary btn-sm">
+          <i data-lucide="zap" style="width: 15px; height: 15px;"></i>
+          <span>New Quiz</span>
+        </a>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Content Block -->
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Global Footer -->
+  <footer class="footer">
+    <div class="container">
+      <p>QuizForge &bull; Notes-to-Quiz Generator &bull; Built with Flask &amp; Gemini API</p>
+    </div>
+  </footer>
+
+  <!-- API Key Setup Modal -->
+  <div id="apiKeyModal" class="modal-overlay">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="flex items-center gap-2">
+          <i data-lucide="key" style="color: var(--primary); width: 20px; height: 20px;"></i>
+          <h3 class="modal-title">Gemini API Settings</h3>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="closeApiKeyModal()">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom: 1rem; font-size: 0.875rem; color: var(--text-secondary);">
+          QuizForge AI connects directly to Google Gemini API. You can configure your key in the <code>.env</code> file or save it here for this session.
+        </p>
+        <div class="form-group">
+          <label class="form-label" for="apiKeyInput">Google Gemini API Key</label>
+          <input type="password" id="apiKeyInput" class="form-input" placeholder="AIzaSy..." autocomplete="off">
+          <span style="font-size: 0.75rem; color: var(--text-muted); display: block; margin-top: 0.25rem;">
+            Keys are stored securely on your local backend and never exposed to client-side scripts.
+          </span>
+        </div>
+        <div id="apiKeyNotice" class="alert hidden"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="closeApiKeyModal()">Cancel</button>
+        <button id="saveKeyBtn" class="btn btn-primary" onclick="saveApiKey()">Save & Verify</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shared App JS -->
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script>
+    // Initialize Lucide Icons
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+  </script>
+  {% block extra_scripts %}{% endblock %}
+</body>
+</html>

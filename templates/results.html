@@ -1,0 +1,238 @@
+{% extends "base.html" %}
+
+{% block title %}Quiz Results – QuizForge AI{% endblock %}
+
+{% block content %}
+<div class="container-narrow" style="padding-top: 1.5rem; padding-bottom: 3rem;">
+
+  <!-- Results Hero Card -->
+  <div class="results-hero">
+    <div class="score-circle-wrapper">
+      <div id="resultsScoreBig" class="score-big">0/0</div>
+      <div id="resultsPercentBadge" class="score-total-label">0% Accuracy</div>
+    </div>
+
+    <h1 id="resultsTitle" class="results-title">Quiz Completed!</h1>
+    <p id="resultsMessage" class="results-message">
+      Analyzing your performance breakdown...
+    </p>
+
+    <!-- Stats Breakdown Row -->
+    <div class="results-stats-row">
+      <div class="res-stat">
+        <div id="resTotalQ" class="res-stat-val">0</div>
+        <div class="res-stat-lbl">Questions</div>
+      </div>
+      <div class="res-stat">
+        <div id="resCorrect" class="res-stat-val correct">0</div>
+        <div class="res-stat-lbl">Correct</div>
+      </div>
+      <div class="res-stat">
+        <div id="resIncorrect" class="res-stat-val incorrect">0</div>
+        <div class="res-stat-lbl">Incorrect</div>
+      </div>
+      <div class="res-stat">
+        <div id="resTimeTaken" class="res-stat-val">00:00</div>
+        <div class="res-stat-lbl">Time Taken</div>
+      </div>
+      <div class="res-stat">
+        <div id="resDifficulty" class="res-stat-val">Medium</div>
+        <div class="res-stat-lbl">Difficulty</div>
+      </div>
+    </div>
+
+    <!-- Action Buttons -->
+    <div class="results-actions">
+      <button onclick="retryActiveQuiz()" class="btn btn-primary">
+        <i data-lucide="rotate-ccw" style="width: 16px; height: 16px;"></i>
+        <span>Retry Quiz</span>
+      </button>
+      <a href="/create" class="btn btn-secondary">
+        <i data-lucide="plus-circle" style="width: 16px; height: 16px;"></i>
+        <span>Generate Another Quiz</span>
+      </a>
+      <a href="/" class="btn btn-ghost">
+        <i data-lucide="layout-dashboard" style="width: 16px; height: 16px;"></i>
+        <span>Back to Dashboard</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Detailed Review Section -->
+  <div style="margin-top: 2rem;">
+    <div class="flex items-center justify-between" style="margin-bottom: 1.25rem;">
+      <div class="flex items-center gap-2">
+        <i data-lucide="file-check-2" style="color: var(--primary); width: 22px; height: 22px;"></i>
+        <h2 class="section-title">Question Breakdown & Explanations</h2>
+      </div>
+      <span style="font-size: 0.8125rem; color: var(--text-muted);">Answer breakdown &amp; notes</span>
+    </div>
+
+    <div id="reviewQuestionsList">
+      <!-- Injected by JavaScript -->
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    loadQuizResults();
+  });
+
+  function loadQuizResults() {
+    // Check if query has a specific quizId from history, or fallback to active quiz results
+    const urlParams = new URLSearchParams(window.location.search);
+    const historyId = urlParams.get('id');
+
+    let resultData = null;
+    if (historyId) {
+      const history = JSON.parse(localStorage.getItem('quizforge_history') || '[]');
+      resultData = history.find(item => item.id === historyId);
+    }
+
+    if (!resultData) {
+      const raw = sessionStorage.getItem('quizforge_last_result');
+      if (raw) {
+        resultData = JSON.parse(raw);
+      }
+    }
+
+    if (!resultData) {
+      // No results found
+      alert("No quiz results found. Redirecting to dashboard...");
+      window.location.href = '/';
+      return;
+    }
+
+    renderResultsPage(resultData);
+  }
+
+  function renderResultsPage(data) {
+    const total = data.total_questions || data.questions.length;
+    const score = data.score !== undefined ? data.score : 0;
+    const percentage = Math.round((score / total) * 100);
+    const incorrect = total - score;
+
+    document.getElementById('resultsScoreBig').textContent = `${score}/${total}`;
+    document.getElementById('resultsPercentBadge').textContent = `${percentage}% Accuracy`;
+    document.getElementById('resultsTitle').textContent = data.title || "Quiz Completed!";
+    document.getElementById('resTotalQ').textContent = total;
+    document.getElementById('resCorrect').textContent = score;
+    document.getElementById('resIncorrect').textContent = incorrect;
+    document.getElementById('resTimeTaken').textContent = data.time_taken || "01:15";
+    document.getElementById('resDifficulty').textContent = data.difficulty || "Medium";
+
+    // Dynamic message based on score
+    const messageEl = document.getElementById('resultsMessage');
+    if (percentage >= 90) {
+      messageEl.textContent = "🏆 Great score! You know this topic inside out.";
+    } else if (percentage >= 75) {
+      messageEl.textContent = "🌟 Solid work! You have a good grasp of the core concepts.";
+    } else if (percentage >= 50) {
+      messageEl.textContent = "📚 Decent run! Check the review below to see where you can improve.";
+    } else {
+      messageEl.textContent = "💪 Keep practicing! Take a look at the explanations and try again.";
+    }
+
+    // Render question-by-question review
+    const listEl = document.getElementById('reviewQuestionsList');
+    listEl.innerHTML = '';
+
+    const userAnswers = data.user_answers || {};
+    data.questions.forEach((q, idx) => {
+      const userSelected = userAnswers[idx];
+      const isCorrect = userSelected === q.correct_answer;
+
+      const card = document.createElement('div');
+      card.className = `review-card ${isCorrect ? 'is-correct' : 'is-incorrect'}`;
+
+      let optionsHtml = '';
+      q.options.forEach((opt, optIdx) => {
+        const isUserPick = opt === userSelected;
+        const isRightAnswer = opt === q.correct_answer;
+        
+        let optClass = 'review-opt';
+        let badgeNote = '';
+
+        if (isRightAnswer) {
+          optClass += ' actual-correct';
+          badgeNote = ' <span style="color: var(--success); font-weight:700;">(Correct Answer)</span>';
+        } else if (isUserPick && !isRightAnswer) {
+          optClass += ' user-picked wrong';
+          badgeNote = ' <span style="color: var(--danger); font-weight:700;">(Your Choice)</span>';
+        }
+
+        if (isUserPick && isRightAnswer) {
+          badgeNote = ' <span style="color: var(--success); font-weight:700;">(Your Choice ✓)</span>';
+        }
+
+        const letter = String.fromCharCode(65 + optIdx);
+        optionsHtml += `
+          <div class="${optClass}">
+            <strong>${letter}.</strong> ${escapeHtml(opt)}${badgeNote}
+          </div>
+        `;
+      });
+
+      card.innerHTML = `
+        <div class="review-header">
+          <span class="review-q-num">Question ${idx + 1} of ${total}</span>
+          <span class="review-status-badge ${isCorrect ? 'correct' : 'incorrect'}">
+            ${isCorrect ? '✓ Correct' : '✕ Incorrect'}
+          </span>
+        </div>
+        <div class="review-question">${escapeHtml(q.question)}</div>
+        <div class="review-options">
+          ${optionsHtml}
+        </div>
+        <div class="review-explanation">
+          <i data-lucide="lightbulb" style="width: 18px; height: 18px; color: var(--accent);"></i>
+          <div>
+            <strong style="color: var(--text-main);">Explanation:</strong>
+            <p style="margin-top: 0.25rem;">${escapeHtml(q.explanation || 'Based on the concepts presented in the notes.')}</p>
+          </div>
+        </div>
+      `;
+
+      listEl.appendChild(card);
+    });
+
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+  }
+
+  function retryActiveQuiz() {
+    // Reload active quiz into session without user answers
+    const raw = sessionStorage.getItem('quizforge_last_result');
+    if (raw) {
+      const data = JSON.parse(raw);
+      const activeQuiz = {
+        id: 'quiz_' + Date.now(),
+        title: data.title,
+        difficulty: data.difficulty,
+        total_questions: data.total_questions,
+        questions: data.questions,
+        createdAt: new Date().toISOString()
+      };
+      sessionStorage.setItem('quizforge_active_quiz', JSON.stringify(activeQuiz));
+      window.location.href = '/quiz';
+    } else {
+      window.location.href = '/create';
+    }
+  }
+
+  function escapeHtml(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+</script>
+{% endblock %}
