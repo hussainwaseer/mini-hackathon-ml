@@ -138,13 +138,8 @@
   <div class="loading-card">
     <div class="spinner"></div>
     <h3 class="loading-title">Generating Your Quiz</h3>
-<<<<<<< HEAD
-    <div id="loadingStepText" class="loading-step-text">Reading notes...</div>
-    <p class="loading-subtext">Generating questions and explanations from your notes...</p>
-=======
     <div id="loadingStepText" class="loading-step-text">Analyzing your notes...</div>
     <p class="loading-subtext">Google Gemini AI is synthesizing questions and explanations.</p>
->>>>>>> f4b647a533409c9a8c908f88b3bd05c9ce2e9b79
   </div>
 </div>
 {% endblock %}
@@ -302,16 +297,6 @@
     document.getElementById('validationNotice').classList.add('hidden');
   }
 
-<<<<<<< HEAD
-  // status text while generating
-  let loadingInterval = null;
-  function startLoadingAnimation() {
-    const messages = [
-      "Reading through notes...",
-      "Extracting key concepts...",
-      "Drafting questions & choices...",
-      "Finishing up your quiz..."
-=======
   // Realistic rotating loading animation steps
   let loadingInterval = null;
   function startLoadingAnimation() {
@@ -320,7 +305,6 @@
       "Identifying important concepts...",
       "Preparing your questions...",
       "Building your quiz..."
->>>>>>> f4b647a533409c9a8c908f88b3bd05c9ce2e9b79
     ];
     let stepIndex = 0;
     const stepTextEl = document.getElementById('loadingStepText');
@@ -358,11 +342,7 @@
 
     const words = notes.split(/\s+/).filter(Boolean).length;
     if (words < 15) {
-<<<<<<< HEAD
-      showValidation("Notes are a bit too short. Please add at least 15-20 words so we have enough context to generate questions.");
-=======
       showValidation("Your study notes are too brief. Please enter at least 15-20 words for the AI to generate quality questions.");
->>>>>>> f4b647a533409c9a8c908f88b3bd05c9ce2e9b79
       return;
     }
 
