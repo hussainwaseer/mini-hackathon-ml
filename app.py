@@ -2,22 +2,103 @@ import os
 import json
 import re
 import io
+import logging
 from flask import Flask, request, jsonify, render_template
 from dotenv import load_dotenv
 import pypdf
 
 try:
-    from groq import Groq, APIError, RateLimitError, AuthenticationError
+    from groq import (
+        Groq,
+        APIError,
+        APIStatusError,
+        RateLimitError,
+        AuthenticationError,
+        BadRequestError,
+        NotFoundError,
+    )
 except ImportError:
     Groq = None
     APIError = Exception
+    APIStatusError = Exception
     RateLimitError = Exception
     AuthenticationError = Exception
+    BadRequestError = Exception
+    NotFoundError = Exception
 
 load_dotenv()
 
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s"
+)
+
 app = Flask(__name__)
+app.logger.setLevel(logging.INFO)
 app.config['MAX_CONTENT_LENGTH'] = 20 * 1024 * 1024  # 20MB limit
+
+# Deprecated Groq model IDs that should never be used or retried
+DEPRECATED_MODELS = {
+    "llama-3.3-70b-versatile",
+    "llama-3.1-8b-instant",
+    "mixtral-8x7b-32768",
+    "llama3-70b-8192",
+    "llama3-8b-8192",
+    "mixtral-8x7b-instruct",
+}
+
+
+def get_candidate_models(client):
+    """
+    Queries Groq Models API dynamically to check available models.
+    Sets 'openai/gpt-oss-20b' as primary if the account has access.
+    Sets 'openai/gpt-oss-120b' as fallback if the account has access.
+    Removes all deprecated model IDs.
+    """
+    available_ids = set()
+    try:
+        models_resp = client.models.list()
+        for m in getattr(models_resp, 'data', []):
+            mid = getattr(m, 'id', None)
+            is_active = getattr(m, 'active', True)
+            if mid and is_active:
+                available_ids.add(mid)
+        app.logger.info(f"Available Groq models from API ({len(available_ids)} total): {sorted(available_ids)}")
+    except Exception as e:
+        app.logger.warning(f"Could not query Groq Models API: {e}")
+
+    candidates = []
+
+    # 1. Primary model: openai/gpt-oss-20b (provided account has access)
+    primary = "openai/gpt-oss-20b"
+    if not available_ids or primary in available_ids:
+        candidates.append(primary)
+
+    # 2. Fallback model: openai/gpt-oss-120b (only if account has access)
+    fallback = "openai/gpt-oss-120b"
+    if available_ids:
+        if fallback in available_ids and fallback not in candidates:
+            candidates.append(fallback)
+    else:
+        candidates.append(fallback)
+
+    # Allow custom GROQ_MODEL from env if supported and not deprecated
+    configured_model = os.getenv("GROQ_MODEL", "").strip()
+    if configured_model and configured_model not in DEPRECATED_MODELS:
+        if not available_ids or configured_model in available_ids:
+            if configured_model not in candidates:
+                candidates.append(configured_model)
+
+    # If neither primary nor fallback was found in available_ids, look for other chat models
+    if not candidates and available_ids:
+        for mid in sorted(available_ids):
+            if mid not in DEPRECATED_MODELS and any(prefix in mid for prefix in ["gpt", "qwen", "llama"]):
+                candidates.append(mid)
+
+    # Strictly filter out any deprecated models
+    filtered = [m for m in candidates if m not in DEPRECATED_MODELS]
+    app.logger.info(f"Selected Groq models for quiz generation (in order): {filtered}")
+    return filtered
 
 
 def get_groq_client():
@@ -68,7 +149,7 @@ def health():
         "status": "ok",
         "service": "QuizForge AI Backend (Groq Powered)",
         "provider": "Groq",
-        "model": os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
+        "model": os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
         "api_key_configured": bool(key),
         "version": "1.0.0"
     })
@@ -199,18 +280,17 @@ Requirements:
   ]
 }}"""
 
-    # model fallback list
-    configured_model = os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile").strip()
-    models_to_try = [
-        configured_model,
-        "llama-3.3-70b-versatile",
-        "llama-3.1-8b-instant",
-        "mixtral-8x7b-32768"
-    ]
-    models_to_try = list(dict.fromkeys(models_to_try))
+    # model fallback list checked dynamically against Groq Models API
+    models_to_try = get_candidate_models(client)
+    if not models_to_try:
+        app.logger.error("No supported Groq models available for your account.")
+        return jsonify({"error": "No supported Groq models available for your account."}), 502
+
     last_error = None
+    last_status_code = 502
 
     for model_name in models_to_try:
+        app.logger.info(f"Generating quiz using model: {model_name}")
         try:
             chat_completion = client.chat.completions.create(
                 messages=[
@@ -236,31 +316,87 @@ Requirements:
             quiz_data = json.loads(raw_text)
             validated = validate_and_clean_quiz_data(quiz_data, num_questions, difficulty)
             if validated:
+                app.logger.info(f"Successfully generated quiz using model: {model_name}")
                 return jsonify(validated)
+            else:
+                app.logger.warning(f"Model {model_name} response failed quiz validation.")
+                last_error = "Model response failed quiz data validation."
+                continue
+
+        except BadRequestError as e:
+            # HTTP 400: Malformed request or parameters. Do not repeatedly retry 400 errors.
+            app.logger.error(f"Groq bad request error (400) with model {model_name}: {e}")
+            last_error = f"Invalid request to Groq API (400): {getattr(e, 'message', str(e))}"
+            last_status_code = 400
+            break
+
+        except NotFoundError as e:
+            # HTTP 404: Model not found or no access. Do not repeatedly retry this model.
+            app.logger.warning(f"Groq model not found (404) for model {model_name}: {e}")
+            last_error = f"Model '{model_name}' was not found (404)."
+            last_status_code = 404
+            continue
 
         except AuthenticationError as e:
-            app.logger.warning(f"Groq authentication error with {model_name}: {e}")
+            app.logger.error(f"Groq authentication error with model {model_name}: {e}")
             last_error = "Invalid Groq API key. Please check your key in .env or Settings."
+            last_status_code = 401
             break
+
         except RateLimitError as e:
-            app.logger.warning(f"Groq rate limit with {model_name}: {e}")
-            last_error = "Groq API rate limit reached. Please wait a moment and try again."
+            # HTTP 429: Handled separately from 503
+            app.logger.warning(f"Groq rate limit (429) hit for model {model_name}: {e}")
+            last_error = f"Groq API rate limit reached (429) for model {model_name}. Please wait a moment and try again."
+            last_status_code = 429
             continue
+
+        except APIStatusError as e:
+            status = getattr(e, "status_code", None)
+            if status == 503:
+                # HTTP 503: Handled separately from 429
+                app.logger.warning(f"Groq service temporarily unavailable (503) for model {model_name}: {e}")
+                last_error = f"Groq service is temporarily unavailable (503) for model {model_name}. Please try again shortly."
+                last_status_code = 503
+                continue
+            elif status == 429:
+                app.logger.warning(f"Groq rate limit (429) hit for model {model_name}: {e}")
+                last_error = f"Groq API rate limit reached (429) for model {model_name}."
+                last_status_code = 429
+                continue
+            elif status == 400:
+                app.logger.error(f"Groq bad request error (400) with model {model_name}: {e}")
+                last_error = f"Invalid request to Groq API (400): {getattr(e, 'message', str(e))}"
+                last_status_code = 400
+                break
+            elif status == 404:
+                app.logger.warning(f"Groq model not found (404) for model {model_name}: {e}")
+                last_error = f"Model '{model_name}' was not found (404)."
+                last_status_code = 404
+                continue
+            else:
+                app.logger.warning(f"Groq API status error ({status}) with model {model_name}: {e}")
+                last_error = str(e)
+                last_status_code = status or 502
+                continue
+
         except APIError as e:
-            app.logger.warning(f"Groq API error with {model_name}: {e}")
+            app.logger.warning(f"Groq API error with model {model_name}: {e}")
             last_error = str(e)
             continue
+
         except json.JSONDecodeError as e:
             app.logger.warning(f"Failed to parse JSON from {model_name}: {e}")
-            last_error = "Model returned malformed JSON response."
+            last_error = f"Model {model_name} returned malformed JSON response."
             continue
+
         except Exception as e:
             app.logger.warning(f"Quiz generation error with {model_name}: {e}")
             last_error = str(e)
             continue
 
+    response_code = last_status_code if last_status_code in [400, 401, 404, 429, 503] else 502
     err_msg = f"Groq API Error: {last_error or 'Failed to generate quiz.'}"
-    return jsonify({"error": err_msg}), 502
+    return jsonify({"error": err_msg}), response_code
 
 
 @app.route("/api/save-key", methods=["POST"])
@@ -276,7 +412,8 @@ def save_key():
             return jsonify({"error": "Groq library is not installed on the server."}), 500
 
         test_client = Groq(api_key=api_key)
-        test_model = os.getenv("GROQ_MODEL", "llama-3.1-8b-instant")
+        candidates = get_candidate_models(test_client)
+        test_model = candidates[0] if candidates else os.getenv("GROQ_MODEL", "openai/gpt-oss-20b")
         test_client.chat.completions.create(
             messages=[{"role": "user", "content": "ping"}],
             model=test_model,

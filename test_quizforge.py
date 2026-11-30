@@ -55,30 +55,19 @@ class QuizForgeTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 400)
 
         # missing api key test
-<<<<<<< HEAD
         orig_gemini = os.environ.get('GEMINI_API_KEY')
         orig_groq = os.environ.get('GROQ_API_KEY')
         try:
             os.environ['GEMINI_API_KEY'] = ''
             os.environ['GROQ_API_KEY'] = ''
-=======
-        orig_key = os.environ.get('GEMINI_API_KEY')
-        try:
-            os.environ['GEMINI_API_KEY'] = ''
->>>>>>> recover-old-history
             res = self.client.post('/api/generate-quiz', json={'notes': 'This is a valid long set of study notes specifically written for testing the missing api key response properly.'})
             self.assertEqual(res.status_code, 500)
             self.assertEqual(res.get_json().get('code'), 'MISSING_API_KEY')
         finally:
-<<<<<<< HEAD
             if orig_gemini is not None:
                 os.environ['GEMINI_API_KEY'] = orig_gemini
             if orig_groq is not None:
                 os.environ['GROQ_API_KEY'] = orig_groq
-=======
-            if orig_key is not None:
-                os.environ['GEMINI_API_KEY'] = orig_key
->>>>>>> recover-old-history
 
     def test_clean_quiz_schema(self):
         sample_quiz = {
@@ -97,6 +86,29 @@ class QuizForgeTestCase(unittest.TestCase):
         self.assertIsNotNone(cleaned)
         self.assertEqual(cleaned['total_questions'], 1)
         self.assertEqual(cleaned['questions'][0]['correct_answer'], 'Learning with labels')
+
+    def test_candidate_models_filtering(self):
+        from unittest.mock import MagicMock
+        from app import get_candidate_models, DEPRECATED_MODELS
+
+        mock_client = MagicMock()
+        mock_model_1 = MagicMock(id='openai/gpt-oss-20b', active=True)
+        mock_model_2 = MagicMock(id='openai/gpt-oss-120b', active=True)
+        mock_model_3 = MagicMock(id='llama-3.3-70b-versatile', active=True)
+        mock_model_4 = MagicMock(id='llama-3.1-8b-instant', active=True)
+        mock_model_5 = MagicMock(id='mixtral-8x7b-32768', active=True)
+        mock_client.models.list.return_value.data = [
+            mock_model_1, mock_model_2, mock_model_3, mock_model_4, mock_model_5
+        ]
+
+        candidates = get_candidate_models(mock_client)
+        # Primary should be openai/gpt-oss-20b
+        self.assertEqual(candidates[0], 'openai/gpt-oss-20b')
+        # Fallback should be openai/gpt-oss-120b
+        self.assertIn('openai/gpt-oss-120b', candidates)
+        # Deprecated models must never be in candidates
+        for dep in DEPRECATED_MODELS:
+            self.assertNotIn(dep, candidates)
 
 
 if __name__ == '__main__':
