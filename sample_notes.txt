@@ -1,0 +1,12 @@
+Machine Learning Lecture: Key Concepts
+Supervised Learning: Uses labeled training data (X, y) to map inputs to outputs.
+Classification predicts discrete classes (e.g., spam vs non-spam).
+Regression predicts continuous values (e.g., house prices).
+Loss Functions:
+  - Mean Squared Error (MSE): Standard loss function for continuous regression.
+  - Cross-Entropy Loss: Standard loss for classification models.
+Overfitting occurs when a model memorizes noise and has high variance.
+Underfitting occurs when a model is too simple and has high bias.
+L1 Regularization (Lasso) causes parameter weights to shrink to zero, performing feature selection.
+L2 Regularization (Ridge) shrinks weights toward zero without setting them strictly to zero.
+ReLU Activation: f(x) = max(0, x), commonly used in hidden layers of neural networks.
