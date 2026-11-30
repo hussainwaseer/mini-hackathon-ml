@@ -1,6 +1,10 @@
 Mini hackathon team member names:
-Muhammad Hussain 
+
+Muhammad Hussain
+
 Muhammad Mehdi 
+
+Muneeb Memon
 
 1. Problem: Who has it and why it matters
 Students often struggle to prepare for exams because manually creating practice questions from lengthy lecture notes is time-consuming. They lack a quick way to test their understanding and identify knowledge gaps.
