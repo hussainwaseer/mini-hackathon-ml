@@ -55,19 +55,30 @@ class QuizForgeTestCase(unittest.TestCase):
         self.assertEqual(res.status_code, 400)
 
         # missing api key test
+<<<<<<< HEAD
         orig_gemini = os.environ.get('GEMINI_API_KEY')
         orig_groq = os.environ.get('GROQ_API_KEY')
         try:
             os.environ['GEMINI_API_KEY'] = ''
             os.environ['GROQ_API_KEY'] = ''
+=======
+        orig_key = os.environ.get('GEMINI_API_KEY')
+        try:
+            os.environ['GEMINI_API_KEY'] = ''
+>>>>>>> recover-old-history
             res = self.client.post('/api/generate-quiz', json={'notes': 'This is a valid long set of study notes specifically written for testing the missing api key response properly.'})
             self.assertEqual(res.status_code, 500)
             self.assertEqual(res.get_json().get('code'), 'MISSING_API_KEY')
         finally:
+<<<<<<< HEAD
             if orig_gemini is not None:
                 os.environ['GEMINI_API_KEY'] = orig_gemini
             if orig_groq is not None:
                 os.environ['GROQ_API_KEY'] = orig_groq
+=======
+            if orig_key is not None:
+                os.environ['GEMINI_API_KEY'] = orig_key
+>>>>>>> recover-old-history
 
     def test_clean_quiz_schema(self):
         sample_quiz = {
